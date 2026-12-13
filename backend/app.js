@@ -343,4 +343,70 @@ app.delete("/api/events/:id", authenticate, adminOnly, (req, res) => {
         message: "Event deleted successfully"
     });
 });
+const bookTickets = db.transaction((eventId, userId, tickets) => {
+    const event = db.prepare(
+        "SELECT * FROM events WHERE id = ?"
+    ).get(eventId);
+
+    if (!event) {
+        return { status: 404, message: "Event not found" };
+    }
+
+    if (new Date(event.date_time) <= new Date()) {
+        return { status: 400, message: "Event has already started" };
+    }
+
+    if (tickets > event.seats_available) {
+        return { status: 400, message: "Not enough seats available" };
+    }
+
+    const totalPrice = Math.round(
+        event.ticket_price * tickets * 100
+    ) / 100;
+
+    db.prepare(`
+        UPDATE events
+        SET seats_available = seats_available - ?
+        WHERE id = ?
+    `).run(tickets, eventId);
+
+    const booking = db.prepare(`
+        INSERT INTO bookings (
+            user_id, event_id, tickets, total_price
+        )
+        VALUES (?, ?, ?, ?)
+    `).run(userId, eventId, tickets, totalPrice);
+
+    return {
+        status: 201,
+        message: "Booking successful",
+        bookingId: booking.lastInsertRowid,
+        totalPrice
+    };
+});
+
+app.post("/api/events/:id/book", authenticate, (req, res) => {
+    const { tickets } = req.body || {};
+
+    if (!Number.isInteger(tickets) || tickets < 1) {
+        return res.status(400).json({
+            message: "Tickets must be a positive whole number"
+        });
+    }
+
+    try {
+        const result = bookTickets.immediate(
+            req.params.id,
+            req.user.id,
+            tickets
+        );
+
+        res.status(result.status).json(result);
+
+    } catch (error) {
+        res.status(500).json({
+            message: "Booking failed"
+        });
+    }
+});
 module.exports = app;
