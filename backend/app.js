@@ -170,4 +170,92 @@ app.post("/api/events", authenticate, adminOnly, (req, res) => {
         id: result.lastInsertRowid
     });
 });
+app.get("/api/events", authenticate, (req, res) => {
+    const events = db.prepare(`
+        SELECT * FROM events
+        WHERE date_time > ?
+        ORDER BY date_time ASC
+    `).all(new Date().toISOString());
+
+    res.json(events);
+});
+app.get("/api/events/search", authenticate, (req, res) => {
+    const {
+        name,
+        venue,
+        category,
+        startDate,
+        endDate,
+        minPrice,
+        maxPrice
+    } = req.query;
+
+    let query = "SELECT * FROM events WHERE date_time > ?";
+    const params = [new Date().toISOString()];
+
+    if (name) {
+        query += " AND name LIKE ?";
+        params.push(`%${name}%`);
+    }
+
+    if (venue) {
+        query += " AND venue LIKE ?";
+        params.push(`%${venue}%`);
+    }
+
+    if (category) {
+        query += " AND category LIKE ?";
+        params.push(`%${category}%`);
+    }
+
+    if (startDate) {
+        if (!Number.isFinite(Date.parse(startDate))) {
+            return res.status(400).json({
+                message: "Invalid start date"
+            });
+        }
+
+        query += " AND date_time >= ?";
+        params.push(new Date(startDate).toISOString());
+    }
+
+    if (endDate) {
+        if (!Number.isFinite(Date.parse(endDate))) {
+            return res.status(400).json({
+                message: "Invalid end date"
+            });
+        }
+
+        query += " AND date_time <= ?";
+        params.push(new Date(endDate).toISOString());
+    }
+
+    if (minPrice !== undefined) {
+        if (!Number.isFinite(Number(minPrice)) || Number(minPrice) < 0) {
+            return res.status(400).json({
+                message: "Invalid minimum price"
+            });
+        }
+
+        query += " AND ticket_price >= ?";
+        params.push(Number(minPrice));
+    }
+
+    if (maxPrice !== undefined) {
+        if (!Number.isFinite(Number(maxPrice)) || Number(maxPrice) < 0) {
+            return res.status(400).json({
+                message: "Invalid maximum price"
+            });
+        }
+
+        query += " AND ticket_price <= ?";
+        params.push(Number(maxPrice));
+    }
+
+    query += " ORDER BY date_time ASC";
+
+    const events = db.prepare(query).all(...params);
+
+    res.json(events);
+});
 module.exports = app;
