@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
+import Admin from "./pages/Admin";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Events from "./pages/Events";
@@ -11,6 +12,24 @@ function ProtectedRoute({ children }) {
     return token
         ? children
         : <Navigate to="/login" replace />;
+}
+
+function AdminRoute({ children }) {
+    const token = localStorage.getItem("token");
+
+    const user = JSON.parse(
+        localStorage.getItem("user") || "{}"
+    );
+
+    if (!token) {
+        return <Navigate to="/login" replace />;
+    }
+
+    if (user.role !== "admin") {
+        return <Navigate to="/events" replace />;
+    }
+
+    return children;
 }
 
 export default function App() {
@@ -42,6 +61,15 @@ export default function App() {
                         <ProtectedRoute>
                             <MyBookings />
                         </ProtectedRoute>
+                    }
+                />
+
+                <Route
+                    path="/admin"
+                    element={
+                        <AdminRoute>
+                            <Admin />
+                        </AdminRoute>
                     }
                 />
 
