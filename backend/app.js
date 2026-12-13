@@ -1,3 +1,4 @@
+const { authenticate, adminOnly } = require("./middleware");
 require("dotenv").config();
 const jwt = require("jsonwebtoken");
 const express = require("express");
@@ -111,6 +112,62 @@ app.post("/api/auth/login", async (req, res) => {
             email: user.email,
             role: user.role
         }
+    });
+});
+app.post("/api/events", authenticate, adminOnly, (req, res) => {
+    const {
+        event_code,
+        name,
+        venue,
+        category,
+        date_time,
+        ticket_price,
+        seats_available
+    } = req.body || {};
+
+    if (
+        ![event_code, name, venue, category, date_time]
+            .every(value => typeof value === "string" && value.trim()) ||
+        !Number.isFinite(ticket_price) ||
+        ticket_price < 0 ||
+        !Number.isInteger(seats_available) ||
+        seats_available < 0 ||
+        !Number.isFinite(Date.parse(date_time))
+    ) {
+        return res.status(400).json({
+            message: "Invalid or missing event details"
+        });
+    }
+
+    const existingEvent = db.prepare(
+        "SELECT id FROM events WHERE event_code = ?"
+    ).get(event_code.trim());
+
+    if (existingEvent) {
+        return res.status(409).json({
+            message: "Event code already exists"
+        });
+    }
+
+    const result = db.prepare(`
+        INSERT INTO events (
+            event_code, name, venue, category,
+            date_time, ticket_price, seats_available
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(
+        event_code.trim(),
+        name.trim(),
+        venue.trim(),
+        category.trim(),
+        new Date(date_time).toISOString(),
+        ticket_price,
+        seats_available
+    );
+
+    res.status(201).json({
+        message: "Event created successfully",
+        id: result.lastInsertRowid
     });
 });
 module.exports = app;
