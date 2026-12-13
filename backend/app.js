@@ -494,4 +494,34 @@ app.post("/api/bookings/:id/cancel", authenticate, (req, res) => {
         });
     }
 });
+app.post("/api/events/:id/add-seats", authenticate, adminOnly, (req, res) => {
+    const { seats } = req.body || {};
+
+    if (!Number.isSafeInteger(seats) || seats < 1) {
+        return res.status(400).json({
+            message: "Seats must be a positive whole number"
+        });
+    }
+
+    const result = db.prepare(`
+        UPDATE events
+        SET seats_available = seats_available + ?
+        WHERE id = ?
+    `).run(seats, req.params.id);
+
+    if (result.changes === 0) {
+        return res.status(404).json({
+            message: "Event not found"
+        });
+    }
+
+    const event = db.prepare(
+        "SELECT * FROM events WHERE id = ?"
+    ).get(req.params.id);
+
+    res.json({
+        message: "Seats added successfully",
+        seats_available: event.seats_available
+    });
+});
 module.exports = app;
