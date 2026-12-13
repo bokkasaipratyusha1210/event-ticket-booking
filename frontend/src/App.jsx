@@ -1,13 +1,9 @@
-import {
-    BrowserRouter,
-    Routes,
-    Route,
-    Navigate
-} from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Events from "./pages/Events";
+import MyBookings from "./pages/MyBookings";
 
 function ProtectedRoute({ children }) {
     const token = localStorage.getItem("token");
@@ -36,6 +32,15 @@ export default function App() {
                     element={
                         <ProtectedRoute>
                             <Events />
+                        </ProtectedRoute>
+                    }
+                />
+
+                <Route
+                    path="/bookings"
+                    element={
+                        <ProtectedRoute>
+                            <MyBookings />
                         </ProtectedRoute>
                     }
                 />
