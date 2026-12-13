@@ -68,3 +68,45 @@ test("Missing event details are rejected", async () => {
 
     expect(res.statusCode).toBe(400);
 });
+test("User can view upcoming events", async () => {
+    await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send(event);
+
+    const res = await request(app)
+        .get("/api/events")
+        .set("Authorization", `Bearer ${userToken}`);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.length).toBe(1);
+});
+
+test("User can search events by name", async () => {
+    await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send(event);
+
+    const res = await request(app)
+        .get("/api/events/search?name=Music")
+        .set("Authorization", `Bearer ${userToken}`);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.length).toBe(1);
+});
+
+test("Search returns empty array when no events match", async () => {
+    const res = await request(app)
+        .get("/api/events/search?name=Unknown")
+        .set("Authorization", `Bearer ${userToken}`);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.length).toBe(0);
+});
+
+test("Unauthenticated user cannot view events", async () => {
+    const res = await request(app).get("/api/events");
+
+    expect(res.statusCode).toBe(401);
+});
