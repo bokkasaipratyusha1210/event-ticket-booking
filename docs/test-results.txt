@@ -1,0 +1,26 @@
+
+> backend@1.0.0 test
+> jest --runInBand --coverage --no-color
+
+PASS tests/auth.test.js
+PASS tests/bookings.test.js
+PASS tests/events.test.js
+PASS tests/middleware.test.js
+PASS tests/database.test.js
+----------------|---------|----------|---------|---------|------------------------------------------
+File            | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s                        
+----------------|---------|----------|---------|---------|------------------------------------------
+All files       |   92.26 |    87.28 |     100 |   92.26 |                                          
+ backend        |   92.04 |     86.6 |     100 |   92.04 |                                          
+  app.js        |   91.13 |    86.27 |     100 |   91.13 | 59-65,80,229-230,234-241,257,345,420,507 
+  database.js   |     100 |       50 |     100 |     100 | 4                                        
+  middleware.js |     100 |      100 |     100 |     100 |                                          
+ backend/utils  |     100 |      100 |     100 |     100 |                                          
+  validation.js |     100 |      100 |     100 |     100 |                                          
+----------------|---------|----------|---------|---------|------------------------------------------
+
+Test Suites: 5 passed, 5 total
+Tests:       57 passed, 57 total
+Snapshots:   0 total
+Time:        3.421 s
+Ran all test suites.
