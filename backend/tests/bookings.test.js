@@ -212,3 +212,26 @@ test("Cannot cancel after event has started", async () => {
 
     expect(res.statusCode).toBe(400);
 });
+test("Cannot book a nonexistent event", async () => {
+    const res = await request(app)
+        .post("/api/events/999999/book")
+        .set("Authorization", `Bearer ${userToken}`)
+        .send({ tickets: 2 });
+
+    expect(res.statusCode).toBe(404);
+});
+
+test("Cannot cancel a nonexistent booking", async () => {
+    const res = await cancel(999999);
+
+    expect(res.statusCode).toBe(404);
+});
+
+test("User without bookings receives an empty array", async () => {
+    const res = await request(app)
+        .get("/api/bookings/me")
+        .set("Authorization", `Bearer ${userToken}`);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual([]);
+});

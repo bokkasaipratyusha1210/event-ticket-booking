@@ -224,3 +224,100 @@ test("Cannot add seats to nonexistent event", async () => {
 
     expect(res.statusCode).toBe(404);
 });
+test("Updating a nonexistent event returns 404", async () => {
+    const res = await request(app)
+        .put("/api/events/999999")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ name: "Updated Event" });
+
+    expect(res.statusCode).toBe(404);
+});
+
+test("Deleting a nonexistent event returns 404", async () => {
+    const res = await request(app)
+        .delete("/api/events/999999")
+        .set("Authorization", `Bearer ${adminToken}`);
+
+    expect(res.statusCode).toBe(404);
+});
+
+test("Normal user cannot update an event", async () => {
+    const res = await request(app)
+        .put("/api/events/1")
+        .set("Authorization", `Bearer ${userToken}`)
+        .send({ name: "Updated Event" });
+
+    expect(res.statusCode).toBe(403);
+});
+
+test("Negative ticket price is rejected during update", async () => {
+    const created = await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send(event);
+
+    const res = await request(app)
+        .put(`/api/events/${created.body.id}`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ ticket_price: -100 });
+
+    expect(res.statusCode).toBe(400);
+});
+
+test("Search events by venue", async () => {
+    await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send(event);
+
+    const res = await request(app)
+        .get("/api/events/search?venue=Hyderabad")
+        .set("Authorization", `Bearer ${userToken}`);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.length).toBe(1);
+});
+
+test("Search events by category", async () => {
+    await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send(event);
+
+    const res = await request(app)
+        .get("/api/events/search?category=Concert")
+        .set("Authorization", `Bearer ${userToken}`);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.length).toBe(1);
+});
+
+test("Search events by price range", async () => {
+    await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send(event);
+
+    const res = await request(app)
+        .get("/api/events/search?minPrice=100&maxPrice=600")
+        .set("Authorization", `Bearer ${userToken}`);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.length).toBe(1);
+});
+
+test("Invalid minimum price filter is rejected", async () => {
+    const res = await request(app)
+        .get("/api/events/search?minPrice=-100")
+        .set("Authorization", `Bearer ${userToken}`);
+
+    expect(res.statusCode).toBe(400);
+});
+
+test("Invalid date filter is rejected", async () => {
+    const res = await request(app)
+        .get("/api/events/search?startDate=invalid")
+        .set("Authorization", `Bearer ${userToken}`);
+
+    expect(res.statusCode).toBe(400);
+});
