@@ -1,3 +1,10 @@
+const {
+    isNonEmptyString,
+    isValidPrice,
+    isValidDate,
+    isPositiveInteger
+} = require("./utils/validation");
+
 const { authenticate, adminOnly } = require("./middleware");
 require("dotenv").config({ quiet: true });
 const jwt = require("jsonwebtoken");
@@ -47,6 +54,7 @@ app.post("/api/auth/register", async (req, res) => {
         return res.status(201).json({
             message: "Registration successful"
         });
+
     } catch (error) {
         if (error.code === "SQLITE_CONSTRAINT_UNIQUE") {
             return res.status(409).json({
@@ -59,6 +67,7 @@ app.post("/api/auth/register", async (req, res) => {
         });
     }
 });
+
 app.post("/api/auth/login", async (req, res) => {
     const { email, password } = req.body || {};
 
@@ -114,6 +123,7 @@ app.post("/api/auth/login", async (req, res) => {
         }
     });
 });
+
 app.post("/api/events", authenticate, adminOnly, (req, res) => {
     const {
         event_code,
@@ -127,12 +137,11 @@ app.post("/api/events", authenticate, adminOnly, (req, res) => {
 
     if (
         ![event_code, name, venue, category, date_time]
-            .every(value => typeof value === "string" && value.trim()) ||
-        !Number.isFinite(ticket_price) ||
-        ticket_price < 0 ||
+            .every(isNonEmptyString) ||
+        !isValidPrice(ticket_price) ||
         !Number.isInteger(seats_available) ||
         seats_available < 0 ||
-        !Number.isFinite(Date.parse(date_time))
+        !isValidDate(date_time)
     ) {
         return res.status(400).json({
             message: "Invalid or missing event details"
@@ -170,6 +179,7 @@ app.post("/api/events", authenticate, adminOnly, (req, res) => {
         id: result.lastInsertRowid
     });
 });
+
 app.get("/api/events", authenticate, (req, res) => {
     const events = db.prepare(`
         SELECT * FROM events
@@ -179,6 +189,7 @@ app.get("/api/events", authenticate, (req, res) => {
 
     res.json(events);
 });
+
 app.get("/api/events/search", authenticate, (req, res) => {
     const {
         name,
@@ -258,6 +269,7 @@ app.get("/api/events/search", authenticate, (req, res) => {
 
     res.json(events);
 });
+
 app.put("/api/events/:id", authenticate, adminOnly, (req, res) => {
     const event = db.prepare(
         "SELECT * FROM events WHERE id = ?"
@@ -274,10 +286,9 @@ app.put("/api/events/:id", authenticate, adminOnly, (req, res) => {
     if (
         ![updated.event_code, updated.name, updated.venue,
           updated.category, updated.date_time]
-            .every(value => typeof value === "string" && value.trim()) ||
-        !Number.isFinite(updated.ticket_price) ||
-        updated.ticket_price < 0 ||
-        !Number.isFinite(Date.parse(updated.date_time))
+            .every(isNonEmptyString) ||
+        !isValidPrice(updated.ticket_price) ||
+        !isValidDate(updated.date_time)
     ) {
         return res.status(400).json({
             message: "Invalid event details"
@@ -314,6 +325,7 @@ app.put("/api/events/:id", authenticate, adminOnly, (req, res) => {
         message: "Event updated successfully"
     });
 });
+
 app.delete("/api/events/:id", authenticate, adminOnly, (req, res) => {
     const event = db.prepare(
         "SELECT id FROM events WHERE id = ?"
@@ -343,6 +355,7 @@ app.delete("/api/events/:id", authenticate, adminOnly, (req, res) => {
         message: "Event deleted successfully"
     });
 });
+
 const bookTickets = db.transaction((eventId, userId, tickets) => {
     const event = db.prepare(
         "SELECT * FROM events WHERE id = ?"
@@ -388,7 +401,7 @@ const bookTickets = db.transaction((eventId, userId, tickets) => {
 app.post("/api/events/:id/book", authenticate, (req, res) => {
     const { tickets } = req.body || {};
 
-    if (!Number.isInteger(tickets) || tickets < 1) {
+    if (!isPositiveInteger(tickets)) {
         return res.status(400).json({
             message: "Tickets must be a positive whole number"
         });
@@ -409,6 +422,7 @@ app.post("/api/events/:id/book", authenticate, (req, res) => {
         });
     }
 });
+
 app.get("/api/bookings/me", authenticate, (req, res) => {
     const bookings = db.prepare(`
         SELECT
@@ -425,6 +439,7 @@ app.get("/api/bookings/me", authenticate, (req, res) => {
 
     res.json(bookings);
 });
+
 const cancelBooking = db.transaction((bookingId, userId) => {
     const booking = db.prepare(`
         SELECT bookings.*, events.date_time
@@ -494,6 +509,7 @@ app.post("/api/bookings/:id/cancel", authenticate, (req, res) => {
         });
     }
 });
+
 app.post("/api/events/:id/add-seats", authenticate, adminOnly, (req, res) => {
     const { seats } = req.body || {};
 
@@ -524,4 +540,5 @@ app.post("/api/events/:id/add-seats", authenticate, adminOnly, (req, res) => {
         seats_available: event.seats_available
     });
 });
+
 module.exports = app;
