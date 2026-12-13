@@ -163,3 +163,64 @@ test("Updating to a duplicate event code is rejected", async () => {
 
     expect(res.statusCode).toBe(409);
 });
+
+test("Admin can add seats to an event", async () => {
+    const created = await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send(event);
+
+    const res = await request(app)
+        .post(`/api/events/${created.body.id}/add-seats`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ seats: 50 });
+
+    expect(res.statusCode).toBe(200);
+
+    const updated = db.prepare(
+        "SELECT * FROM events WHERE id = ?"
+    ).get(created.body.id);
+
+    expect(updated.seats_available).toBe(150);
+});
+
+test("Normal user cannot add seats", async () => {
+    const res = await request(app)
+        .post("/api/events/1/add-seats")
+        .set("Authorization", `Bearer ${userToken}`)
+        .send({ seats: 50 });
+
+    expect(res.statusCode).toBe(403);
+});
+
+test.each([0, -5, 2.5, "10"])(
+    "Invalid seat quantity %s is rejected",
+    async (seats) => {
+        const created = await request(app)
+            .post("/api/events")
+            .set("Authorization", `Bearer ${adminToken}`)
+            .send(event);
+
+        const res = await request(app)
+            .post(`/api/events/${created.body.id}/add-seats`)
+            .set("Authorization", `Bearer ${adminToken}`)
+            .send({ seats });
+
+        expect(res.statusCode).toBe(400);
+
+        const updated = db.prepare(
+            "SELECT * FROM events WHERE id = ?"
+        ).get(created.body.id);
+
+        expect(updated.seats_available).toBe(100);
+    }
+);
+
+test("Cannot add seats to nonexistent event", async () => {
+    const res = await request(app)
+        .post("/api/events/999999/add-seats")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ seats: 50 });
+
+    expect(res.statusCode).toBe(404);
+});
