@@ -110,3 +110,56 @@ test("Unauthenticated user cannot view events", async () => {
 
     expect(res.statusCode).toBe(401);
 });
+test("Admin can update an event", async () => {
+    const created = await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send(event);
+
+    const res = await request(app)
+        .put(`/api/events/${created.body.id}`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ name: "Updated Music Festival" });
+
+    expect(res.statusCode).toBe(200);
+});
+
+test("Admin can delete an event", async () => {
+    const created = await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send(event);
+
+    const res = await request(app)
+        .delete(`/api/events/${created.body.id}`)
+        .set("Authorization", `Bearer ${adminToken}`);
+
+    expect(res.statusCode).toBe(200);
+});
+
+test("Normal user cannot delete an event", async () => {
+    const res = await request(app)
+        .delete("/api/events/1")
+        .set("Authorization", `Bearer ${userToken}`);
+
+    expect(res.statusCode).toBe(403);
+});
+
+test("Updating to a duplicate event code is rejected", async () => {
+    await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send(event);
+
+    const second = await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ ...event, event_code: "EVT002" });
+
+    const res = await request(app)
+        .put(`/api/events/${second.body.id}`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ event_code: "EVT001" });
+
+    expect(res.statusCode).toBe(409);
+});
