@@ -258,4 +258,89 @@ app.get("/api/events/search", authenticate, (req, res) => {
 
     res.json(events);
 });
+app.put("/api/events/:id", authenticate, adminOnly, (req, res) => {
+    const event = db.prepare(
+        "SELECT * FROM events WHERE id = ?"
+    ).get(req.params.id);
+
+    if (!event) {
+        return res.status(404).json({
+            message: "Event not found"
+        });
+    }
+
+    const updated = { ...event, ...req.body };
+
+    if (
+        ![updated.event_code, updated.name, updated.venue,
+          updated.category, updated.date_time]
+            .every(value => typeof value === "string" && value.trim()) ||
+        !Number.isFinite(updated.ticket_price) ||
+        updated.ticket_price < 0 ||
+        !Number.isFinite(Date.parse(updated.date_time))
+    ) {
+        return res.status(400).json({
+            message: "Invalid event details"
+        });
+    }
+
+    const duplicate = db.prepare(`
+        SELECT id FROM events
+        WHERE event_code = ? AND id != ?
+    `).get(updated.event_code.trim(), event.id);
+
+    if (duplicate) {
+        return res.status(409).json({
+            message: "Event code already exists"
+        });
+    }
+
+    db.prepare(`
+        UPDATE events
+        SET event_code = ?, name = ?, venue = ?,
+            category = ?, date_time = ?, ticket_price = ?
+        WHERE id = ?
+    `).run(
+        updated.event_code.trim(),
+        updated.name.trim(),
+        updated.venue.trim(),
+        updated.category.trim(),
+        new Date(updated.date_time).toISOString(),
+        updated.ticket_price,
+        event.id
+    );
+
+    res.json({
+        message: "Event updated successfully"
+    });
+});
+app.delete("/api/events/:id", authenticate, adminOnly, (req, res) => {
+    const event = db.prepare(
+        "SELECT id FROM events WHERE id = ?"
+    ).get(req.params.id);
+
+    if (!event) {
+        return res.status(404).json({
+            message: "Event not found"
+        });
+    }
+
+    const booking = db.prepare(
+        "SELECT id FROM bookings WHERE event_id = ?"
+    ).get(event.id);
+
+    if (booking) {
+        return res.status(409).json({
+            message: "Cannot delete an event with booking history"
+        });
+    }
+
+    db.prepare(
+        "DELETE FROM events WHERE id = ?"
+    ).run(event.id);
+
+    res.json({
+        message: "Event deleted successfully"
+    });
+});
 module.exports = app;
