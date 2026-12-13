@@ -131,3 +131,84 @@ test("Concurrent bookings cannot exceed available seats", async () => {
 
     expect(event.seats_available).toBe(3);
 });
+test("User can view their bookings", async () => {
+    await book(2);
+
+    const res = await request(app)
+        .get("/api/bookings/me")
+        .set("Authorization", `Bearer ${userToken}`);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.length).toBe(1);
+    expect(res.body[0].tickets).toBe(2);
+});
+
+function cancel(bookingId, token = userToken) {
+    return request(app)
+        .post(`/api/bookings/${bookingId}/cancel`)
+        .set("Authorization", `Bearer ${token}`);
+}
+
+test("User can cancel a booking and restore seats", async () => {
+    const booked = await book(2);
+
+    const res = await cancel(booked.body.bookingId);
+
+    expect(res.statusCode).toBe(200);
+
+    const event = db.prepare(
+        "SELECT * FROM events WHERE id = ?"
+    ).get(eventId);
+
+    expect(event.seats_available).toBe(10);
+
+    const booking = db.prepare(
+        "SELECT * FROM bookings WHERE id = ?"
+    ).get(booked.body.bookingId);
+
+    expect(booking.status).toBe("cancelled");
+});
+
+test("Booking cannot be cancelled twice", async () => {
+    const booked = await book(2);
+
+    await cancel(booked.body.bookingId);
+
+    const res = await cancel(booked.body.bookingId);
+
+    expect(res.statusCode).toBe(400);
+
+    const event = db.prepare(
+        "SELECT * FROM events WHERE id = ?"
+    ).get(eventId);
+
+    expect(event.seats_available).toBe(10);
+});
+
+test("User cannot cancel another user's booking", async () => {
+    const booked = await book(2);
+
+    const otherToken = jwt.sign(
+        { id: userId + 1, role: "user" },
+        process.env.JWT_SECRET
+    );
+
+    const res = await cancel(
+        booked.body.bookingId,
+        otherToken
+    );
+
+    expect(res.statusCode).toBe(403);
+});
+
+test("Cannot cancel after event has started", async () => {
+    const booked = await book(2);
+
+    db.prepare(`
+        UPDATE events SET date_time = ? WHERE id = ?
+    `).run("2020-01-01T10:00:00Z", eventId);
+
+    const res = await cancel(booked.body.bookingId);
+
+    expect(res.statusCode).toBe(400);
+});
