@@ -1,21 +1,51 @@
-function App() {
-    return (
-        <div className="min-h-screen flex items-center justify-center bg-slate-100">
-            <div className="bg-white p-10 rounded-2xl shadow-lg text-center">
-                <h1 className="text-4xl font-bold text-indigo-600">
-                    Eventify
-                </h1>
+import {
+    BrowserRouter,
+    Routes,
+    Route,
+    Navigate
+} from "react-router-dom";
 
-                <p className="text-gray-500 mt-4">
-                    Discover. Book. Experience.
-                </p>
+import Login from "./pages/Login";
+import Register from "./pages/Register";
+import Events from "./pages/Events";
 
-                <button className="bg-indigo-600 text-white px-6 py-3 rounded-lg mt-6">
-                    Explore Events
-                </button>
-            </div>
-        </div>
-    );
+function ProtectedRoute({ children }) {
+    const token = localStorage.getItem("token");
+
+    return token
+        ? children
+        : <Navigate to="/login" replace />;
 }
 
-export default App;
+export default function App() {
+    return (
+        <BrowserRouter>
+            <Routes>
+
+                <Route
+                    path="/"
+                    element={<Navigate to="/login" replace />}
+                />
+
+                <Route path="/login" element={<Login />} />
+
+                <Route path="/register" element={<Register />} />
+
+                <Route
+                    path="/events"
+                    element={
+                        <ProtectedRoute>
+                            <Events />
+                        </ProtectedRoute>
+                    }
+                />
+
+                <Route
+                    path="*"
+                    element={<Navigate to="/login" replace />}
+                />
+
+            </Routes>
+        </BrowserRouter>
+    );
+}
